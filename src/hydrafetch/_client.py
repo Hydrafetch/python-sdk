@@ -347,8 +347,12 @@ class Hydrafetch(_Base):
         payload = self._request("POST", "/v1/web/crawl", json=self._scrape_body(url, options))
         return self._job_id(payload, "crawlId")
 
-    def crawl_status(self, crawl_id: str) -> dict[str, Any]:
-        return self._request("GET", f"/v1/web/crawl/{crawl_id}")
+    def crawl_status(
+        self, crawl_id: str, *, offset: int | None = None, limit: int | None = None
+    ) -> dict[str, Any]:
+        return self._request(
+            "GET", f"/v1/web/crawl/{crawl_id}", params={"offset": offset, "limit": limit}
+        )
 
     def start_batch(self, urls: Iterable[str], **options: Any) -> str:
         return self.submit_batch(urls, **options)["batchId"]
@@ -359,8 +363,12 @@ class Hydrafetch(_Base):
         )
         return {**payload, "batchId": self._job_id(payload, "batchId")}
 
-    def batch_status(self, batch_id: str) -> dict[str, Any]:
-        return self._request("GET", f"/v1/web/batch/{batch_id}")
+    def batch_status(
+        self, batch_id: str, *, offset: int | None = None, limit: int | None = None
+    ) -> dict[str, Any]:
+        return self._request(
+            "GET", f"/v1/web/batch/{batch_id}", params={"offset": offset, "limit": limit}
+        )
 
     def cancel_crawl(self, crawl_id: str) -> dict[str, Any]:
         return self._request("DELETE", f"/v1/web/crawl/{crawl_id}")
@@ -414,7 +422,10 @@ class Hydrafetch(_Base):
     ) -> dict[str, Any]:
         crawl_id = self.start_crawl(url, **options)
         return self._wait(
-            lambda: self.crawl_status(crawl_id), poll_interval, job_timeout, on_progress
+            lambda **page: self.crawl_status(crawl_id, **page),
+            poll_interval,
+            job_timeout,
+            on_progress,
         )
 
     def batch(
@@ -428,29 +439,43 @@ class Hydrafetch(_Base):
     ) -> dict[str, Any]:
         batch_id = self.start_batch(urls, **options)
         return self._wait(
-            lambda: self.batch_status(batch_id), poll_interval, job_timeout, on_progress
+            lambda **page: self.batch_status(batch_id, **page),
+            poll_interval,
+            job_timeout,
+            on_progress,
         )
 
     def _wait(
         self,
-        poll: Callable[[], dict[str, Any]],
+        status: Callable[..., dict[str, Any]],
         interval: float,
         job_timeout: float,
         on_progress: Callable[[dict[str, Any]], None] | None,
     ) -> dict[str, Any]:
         deadline = time.monotonic() + job_timeout
         while True:
-            job = poll()
+            job = status(limit=0)
             if on_progress:
                 on_progress(job)
             if str(job.get("status")) in TERMINAL_STATUSES:
-                return job
+                return self._every_page(status)
             if time.monotonic() + interval > deadline:
                 raise HydrafetchTimeout(
                     f"Job did not finish within {job_timeout}s. It is still running "
                     "server-side; poll its status directly, or pass a webhook."
                 )
             time.sleep(interval)
+
+    def _every_page(self, status: Callable[..., dict[str, Any]]) -> dict[str, Any]:
+        pages: list[Any] = []
+        offset = 0
+        while True:
+            job = status(offset=offset)
+            pages.extend(job.get("pages") or [])
+            following = job.get("nextOffset")
+            if not isinstance(following, int) or following <= offset:
+                return {**job, "pages": pages, "offset": 0, "nextOffset": None}
+            offset = following
 
 
 class AsyncHydrafetch(_Base):
@@ -600,8 +625,12 @@ class AsyncHydrafetch(_Base):
         payload = await self._request("POST", "/v1/web/crawl", json=self._scrape_body(url, options))
         return self._job_id(payload, "crawlId")
 
-    async def crawl_status(self, crawl_id: str) -> dict[str, Any]:
-        return await self._request("GET", f"/v1/web/crawl/{crawl_id}")
+    async def crawl_status(
+        self, crawl_id: str, *, offset: int | None = None, limit: int | None = None
+    ) -> dict[str, Any]:
+        return await self._request(
+            "GET", f"/v1/web/crawl/{crawl_id}", params={"offset": offset, "limit": limit}
+        )
 
     async def start_batch(self, urls: Iterable[str], **options: Any) -> str:
         return (await self.submit_batch(urls, **options))["batchId"]
@@ -612,8 +641,12 @@ class AsyncHydrafetch(_Base):
         )
         return {**payload, "batchId": self._job_id(payload, "batchId")}
 
-    async def batch_status(self, batch_id: str) -> dict[str, Any]:
-        return await self._request("GET", f"/v1/web/batch/{batch_id}")
+    async def batch_status(
+        self, batch_id: str, *, offset: int | None = None, limit: int | None = None
+    ) -> dict[str, Any]:
+        return await self._request(
+            "GET", f"/v1/web/batch/{batch_id}", params={"offset": offset, "limit": limit}
+        )
 
     async def cancel_crawl(self, crawl_id: str) -> dict[str, Any]:
         return await self._request("DELETE", f"/v1/web/crawl/{crawl_id}")

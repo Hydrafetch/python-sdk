@@ -331,7 +331,7 @@ hf = Hydrafetch(
 | `crawl(url, **options)` | job dict, polled to completion | 1 per page |
 | `batch(urls, **options)` | job dict, polled to completion | 1 per page |
 | `start_crawl`, `start_batch` | job id `str` | 1 per page |
-| `crawl_status(id)`, `batch_status(id)` | job dict | free |
+| `crawl_status(id, offset=, limit=)`, `batch_status(id, offset=, limit=)` | job dict, up to 500 pages; follow `nextOffset`, or `limit=0` for progress only | free |
 | `cancel_crawl(id)`, `cancel_batch(id)` | job dict | free, pages not yet read are not charged |
 | `create_monitor(name, targets, every=, **options)`, `update_monitor(id, **changes)` | monitor dict | free; checks are charged as they run |
 | `list_monitors(limit=, offset=)`, `get_monitor(id)` | list, monitor dict | free |

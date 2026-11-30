@@ -256,13 +256,22 @@ class TestJobs:
         assert body["scrapeOptions"] == {"formats": ["markdown"]}
         assert "formats" not in body
 
-    def test_polls_until_terminal_and_reports_progress(self) -> None:
+    def test_polls_progress_only_then_collects_every_page(self) -> None:
         statuses = iter(["pending", "running", "completed"])
+        pages_at = {"0": (["a", "b"], 2), "2": (["c"], None)}
+        reads: list[dict[str, str]] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
-            if "/batch/" in request.url.path:
-                return ok({"success": True, "data": {"status": next(statuses, "completed")}})
-            return ok({"batchId": "b_1"}, 201)
+            if "/batch/" not in request.url.path:
+                return ok({"batchId": "b_1"}, 201)
+            query = dict(request.url.params)
+            reads.append(query)
+            if query.get("limit") == "0":
+                state = next(statuses, "completed")
+                return ok({"success": True, "data": {"status": state, "pages": []}})
+            pages, following = pages_at[query.get("offset", "0")]
+            body = {"status": "completed", "pages": pages, "nextOffset": following}
+            return ok({"success": True, "data": body})
 
         seen: list[str] = []
         job = make_client(handler).batch(
@@ -270,8 +279,16 @@ class TestJobs:
             poll_interval=0.001,
             on_progress=lambda j: seen.append(j["status"]),
         )
-        assert job["status"] == "completed"
+        assert job["pages"] == ["a", "b", "c"]
+        assert job["nextOffset"] is None
         assert seen == ["pending", "running", "completed"]
+        assert [r.get("limit") for r in reads[:3]] == ["0", "0", "0"]
+        assert [r.get("offset") for r in reads[3:]] == ["0", "2"]
+
+    def test_status_passes_paging_through(self) -> None:
+        rec = Recorder({"success": True, "data": {"status": "running", "pages": []}})
+        make_client(rec).crawl_status("c_1", offset=500, limit=100)
+        assert dict(rec.last.url.params) == {"offset": "500", "limit": "100"}
 
     def test_times_out_rather_than_polling_forever(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
