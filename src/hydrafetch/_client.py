@@ -320,6 +320,22 @@ class Hydrafetch(_Base):
             "POST", "/v1/web/index/jobs/changes", json=self._changes_body(domains, since, options)
         )
 
+    def enrich_company(
+        self, domain: str | None = None, *, linkedin: str | None = None
+    ) -> dict[str, Any] | None:
+        return self._request(
+            "GET", "/v1/web/companies/enrich", params={"domain": domain, "linkedin": linkedin}
+        )
+
+    def search_companies(self, **filters: Any) -> dict[str, Any]:
+        return self._request("POST", "/v1/web/companies/search", json=_drop_none(filters))
+
+    def resolve_company(self, name: str, **hints: Any) -> list[dict[str, Any]]:
+        data = self._request(
+            "POST", "/v1/web/companies/resolve", json={"name": name, **_drop_none(hints)}
+        )
+        return data["candidates"]
+
     def extract(self, urls: str | Iterable[str], **options: Any) -> Any:
         return self._request("POST", "/v1/web/extract", json=self._extract_body(urls, options))
 
@@ -591,6 +607,22 @@ class AsyncHydrafetch(_Base):
         return await self._request(
             "POST", "/v1/web/index/jobs/changes", json=self._changes_body(domains, since, options)
         )
+
+    async def enrich_company(
+        self, domain: str | None = None, *, linkedin: str | None = None
+    ) -> dict[str, Any] | None:
+        return await self._request(
+            "GET", "/v1/web/companies/enrich", params={"domain": domain, "linkedin": linkedin}
+        )
+
+    async def search_companies(self, **filters: Any) -> dict[str, Any]:
+        return await self._request("POST", "/v1/web/companies/search", json=_drop_none(filters))
+
+    async def resolve_company(self, name: str, **hints: Any) -> list[dict[str, Any]]:
+        data = await self._request(
+            "POST", "/v1/web/companies/resolve", json={"name": name, **_drop_none(hints)}
+        )
+        return data["candidates"]
 
     async def extract(self, urls: str | Iterable[str], **options: Any) -> Any:
         return await self._request(

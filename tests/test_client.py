@@ -551,3 +551,62 @@ class TestMonitors:
             ("PATCH", "/v1/web/monitors/mon_1"),
             ("DELETE", "/v1/web/monitors/mon_1"),
         ]
+
+
+COMPANY = {"id": "org_1", "domain": "stripe.com", "name": "Stripe"}
+
+
+class TestCompanies:
+    def test_enriches_by_domain_or_by_linkedin_page(self) -> None:
+        rec = Recorder({"success": True, "data": {"company": COMPANY, "enriching": False}})
+        client = make_client(rec)
+        assert client.enrich_company("stripe.com") == {"company": COMPANY, "enriching": False}
+        client.enrich_company(linkedin="https://www.linkedin.com/company/stripe/")
+        assert [(r.method, r.url.path, dict(r.url.params)) for r in rec.requests] == [
+            ("GET", "/v1/web/companies/enrich", {"domain": "stripe.com"}),
+            (
+                "GET",
+                "/v1/web/companies/enrich",
+                {"linkedin": "https://www.linkedin.com/company/stripe/"},
+            ),
+        ]
+
+    def test_a_company_that_cannot_be_found_is_none(self) -> None:
+        rec = Recorder({"success": True, "data": None, "meta": {"requestId": "req_1"}})
+        assert make_client(rec).enrich_company("nobody.example") is None
+
+    def test_search_posts_the_filters_and_returns_the_page(self) -> None:
+        page = {"results": [COMPANY], "nextCursor": "eyJvIjoxfQ", "total": 184}
+        rec = Recorder({"success": True, "data": page})
+        out = make_client(rec).search_companies(
+            query="payroll", countries=["DE"], includeTotal=True, cursor=None
+        )
+        assert out == page
+        assert (rec.last.method, rec.last.url.path) == ("POST", "/v1/web/companies/search")
+        assert rec.json_body() == {"query": "payroll", "countries": ["DE"], "includeTotal": True}
+
+    def test_resolve_posts_the_name_and_hints_and_returns_the_candidates(self) -> None:
+        candidates = [{"company": COMPANY, "score": 1, "matchedOn": ["domain"]}]
+        rec = Recorder({"success": True, "data": {"candidates": candidates}})
+        out = make_client(rec).resolve_company("Stripe", country="US", domain=None)
+        assert out == candidates
+        assert rec.last.url.path == "/v1/web/companies/resolve"
+        assert rec.json_body() == {"name": "Stripe", "country": "US"}
+
+    async def test_the_async_client_has_the_same_company_methods(self) -> None:
+        rec = Recorder({"success": True, "data": {"candidates": []}})
+        client = AsyncHydrafetch(api_key="hf_test", max_retries=0)
+        client._http = httpx.AsyncClient(
+            base_url="https://api.hydrafetch.com",
+            headers=client._http.headers,
+            transport=httpx.MockTransport(rec),
+        )
+        async with client:
+            await client.enrich_company("stripe.com")
+            await client.search_companies(countries=["DE"])
+            assert await client.resolve_company("Stripe") == []
+        assert [(r.method, r.url.path) for r in rec.requests] == [
+            ("GET", "/v1/web/companies/enrich"),
+            ("POST", "/v1/web/companies/search"),
+            ("POST", "/v1/web/companies/resolve"),
+        ]
