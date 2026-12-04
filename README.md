@@ -221,6 +221,41 @@ while True:
 
 Enrich costs 5 credits per company found, search 1 credit per company returned with the total free, and a match 1 credit when it returns a candidate. A company we cannot find, a search with no results and a name that matches nothing are free.
 
+## Investors
+
+Find investment firms, and companies that also invest, by type, the stages they back, country, how recently they invested and how many companies they backed, then read any investor's portfolio:
+
+```python
+page = hf.search_investors(
+    types=["vc"],
+    stages=["seed"],
+    countries=["IN"],
+    lastInvestedAfter="2026-01-01",
+    sort="portfolioSize",
+    includeTotal=True,
+)
+for investor in page["results"]:
+    print(investor["name"], investor["kind"], investor["portfolio"]["companies"])
+
+investor_id = page["results"][0]["id"]
+found = hf.get_investor(investor_id)
+if found:
+    print(found["investor"]["portfolio"]["lastInvestedAt"])
+
+cursor = None
+while True:
+    companies = hf.investor_portfolio(investor_id, limit=50, cursor=cursor)
+    for c in companies["companies"]:
+        print(c["company"]["domain"], c["stages"], c["lastInvestedAt"])
+    cursor = companies["nextCursor"]
+    if not cursor:
+        break
+```
+
+`kind` is `"investor"` for a firm or fund and `"company"` for an operating company that also invests. `sort` is `"changed"` (the default, for paging the whole index or syncing with `since`), `"portfolioSize"` or `"lastInvested"`; with a `query`, results rank by relevance first. Portfolio companies come most recent round first. `get_investor` and `investor_portfolio` return `None` for an id we do not hold, and an id that was merged into another investor answers with that investor.
+
+Search costs 1 credit per investor returned with the total free, get 1 credit per investor found, and a portfolio 1 credit per 10 companies returned. A search with no results and an id we do not hold are free.
+
 ## Monitors
 
 Watch pages, a whole site or a search on a schedule and hear about what changed. Monitors are available on paid plans.
@@ -368,6 +403,9 @@ hf = Hydrafetch(
 | `enrich_company(domain)`, `enrich_company(linkedin=...)` | `{"company", "enriching"}`, or `None` when not found | 5 per company found |
 | `search_companies(**filters)` | page dict with `"results"`, `"nextCursor"`, `"total"` | 1 per company returned |
 | `resolve_company(name, **hints)` | list of candidates, best first | 1 when it returns a candidate |
+| `search_investors(**filters)` | page dict with `"results"`, `"nextCursor"`, `"total"` | 1 per investor returned |
+| `get_investor(id)` | `{"investor"}`, or `None` when not found | 1 per investor found |
+| `investor_portfolio(id, cursor=, limit=)` | `{"companies", "nextCursor", "total"}`, or `None` when not found | 1 per 10 companies |
 | `extract(urls, **options)` | dict with `"results"` | 5 per URL |
 | `brand(domain)` | brand dict | 5 |
 | `logo(domain, **options)` | logo dict | 1 |

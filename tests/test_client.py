@@ -610,3 +610,51 @@ class TestCompanies:
             ("POST", "/v1/web/companies/search"),
             ("POST", "/v1/web/companies/resolve"),
         ]
+
+
+INVESTOR_ID = "019a5b21-4c8e-7d30-a1f2-6e9b0c3d7a14"
+INVESTOR = {"id": INVESTOR_ID, "kind": "investor", "name": "Acme Ventures"}
+
+
+class TestInvestors:
+    def test_search_posts_the_filters_and_sort_and_returns_the_page(self) -> None:
+        page = {"results": [INVESTOR], "nextCursor": None, "total": 96}
+        rec = Recorder({"success": True, "data": page})
+        out = make_client(rec).search_investors(
+            types=["vc"], stages=["seed"], sort="portfolioSize", cursor=None
+        )
+        assert out == page
+        assert (rec.last.method, rec.last.url.path) == ("POST", "/v1/web/investors/search")
+        assert rec.json_body() == {"types": ["vc"], "stages": ["seed"], "sort": "portfolioSize"}
+
+    def test_gets_one_investor_and_none_for_an_id_it_does_not_hold(self) -> None:
+        rec = Recorder({"success": True, "data": None})
+        assert make_client(rec).get_investor(INVESTOR_ID) is None
+        assert (rec.last.method, rec.last.url.path) == ("GET", f"/v1/web/investors/{INVESTOR_ID}")
+
+    def test_pages_a_portfolio_with_the_cursor_and_limit_in_the_query(self) -> None:
+        page = {"companies": [], "nextCursor": None, "total": 214}
+        rec = Recorder({"success": True, "data": page})
+        assert (
+            make_client(rec).investor_portfolio(INVESTOR_ID, cursor="eyJvIjoxMH0", limit=10) == page
+        )
+        assert rec.last.url.path == f"/v1/web/investors/{INVESTOR_ID}/portfolio"
+        assert dict(rec.last.url.params) == {"cursor": "eyJvIjoxMH0", "limit": "10"}
+
+    async def test_the_async_client_has_the_same_investor_methods(self) -> None:
+        rec = Recorder({"success": True, "data": {"results": [], "nextCursor": None}})
+        client = AsyncHydrafetch(api_key="hf_test", max_retries=0)
+        client._http = httpx.AsyncClient(
+            base_url="https://api.hydrafetch.com",
+            headers=client._http.headers,
+            transport=httpx.MockTransport(rec),
+        )
+        async with client:
+            await client.search_investors(countries=["IN"])
+            await client.get_investor(INVESTOR_ID)
+            await client.investor_portfolio(INVESTOR_ID)
+        assert [(r.method, r.url.path) for r in rec.requests] == [
+            ("POST", "/v1/web/investors/search"),
+            ("GET", f"/v1/web/investors/{INVESTOR_ID}"),
+            ("GET", f"/v1/web/investors/{INVESTOR_ID}/portfolio"),
+        ]

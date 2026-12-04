@@ -336,6 +336,21 @@ class Hydrafetch(_Base):
         )
         return data["candidates"]
 
+    def search_investors(self, **filters: Any) -> dict[str, Any]:
+        return self._request("POST", "/v1/web/investors/search", json=_drop_none(filters))
+
+    def get_investor(self, investor_id: str) -> dict[str, Any] | None:
+        return self._request("GET", f"/v1/web/investors/{investor_id}")
+
+    def investor_portfolio(
+        self, investor_id: str, *, cursor: str | None = None, limit: int | None = None
+    ) -> dict[str, Any] | None:
+        return self._request(
+            "GET",
+            f"/v1/web/investors/{investor_id}/portfolio",
+            params={"cursor": cursor, "limit": limit},
+        )
+
     def extract(self, urls: str | Iterable[str], **options: Any) -> Any:
         return self._request("POST", "/v1/web/extract", json=self._extract_body(urls, options))
 
@@ -623,6 +638,21 @@ class AsyncHydrafetch(_Base):
             "POST", "/v1/web/companies/resolve", json={"name": name, **_drop_none(hints)}
         )
         return data["candidates"]
+
+    async def search_investors(self, **filters: Any) -> dict[str, Any]:
+        return await self._request("POST", "/v1/web/investors/search", json=_drop_none(filters))
+
+    async def get_investor(self, investor_id: str) -> dict[str, Any] | None:
+        return await self._request("GET", f"/v1/web/investors/{investor_id}")
+
+    async def investor_portfolio(
+        self, investor_id: str, *, cursor: str | None = None, limit: int | None = None
+    ) -> dict[str, Any] | None:
+        return await self._request(
+            "GET",
+            f"/v1/web/investors/{investor_id}/portfolio",
+            params={"cursor": cursor, "limit": limit},
+        )
 
     async def extract(self, urls: str | Iterable[str], **options: Any) -> Any:
         return await self._request(
