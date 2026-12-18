@@ -20,7 +20,7 @@ dependencies = ["httpx>=0.24"]
 
 [project.urls]
 Homepage = "https://hydrafetch.com"
-Documentation = "https://docs.hydrafetch.com"
+Documentation = "https://hydrafetch.com/docs"
 Source = "https://github.com/Hydrafetch/python-sdk"
 Issues = "https://github.com/Hydrafetch/python-sdk/issues"
 
