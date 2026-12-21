@@ -96,22 +96,21 @@ class TestRequestShaping:
         make_client(rec).scrape("https://example.com", timeout=None, blockAds=True)
         assert rec.json_body() == {"url": "https://example.com", "blockAds": True}
 
-    def test_brand_lookups_use_query_parameters_not_a_body(self) -> None:
+    def test_brand_reads_by_query_parameters_not_a_body(self) -> None:
         rec = Recorder({"success": True, "data": {}})
-        make_client(rec).logo("stripe.com", theme="dark")
+        make_client(rec).brand("stripe.com")
         assert rec.last.url.params["domain"] == "stripe.com"
-        assert rec.last.url.params["theme"] == "dark"
         assert not rec.last.content
 
-    def test_styleguide_reads_a_domain_or_one_page(self) -> None:
+    def test_brand_sends_include_and_max_age(self) -> None:
         rec = Recorder({"success": True, "data": {}})
-        hf = make_client(rec)
-        hf.styleguide("stripe.com")
-        assert rec.last.url.params["domain"] == "stripe.com"
-        hf.styleguide("https://stripe.com/pricing", maxAge=0)
-        assert rec.last.url.params["url"] == "https://stripe.com/pricing"
-        assert rec.last.url.params["maxAge"] == "0"
-        assert "domain" not in rec.last.url.params
+        make_client(rec).brand("stripe.com", include=["styleguide"], maxAge=0)
+        assert rec.last.url.query == b"domain=stripe.com&include=styleguide&maxAge=0"
+
+    def test_scrape_passes_the_images_format_through(self) -> None:
+        rec = Recorder({"success": True, "data": {}})
+        make_client(rec).scrape("https://example.com", formats=["images"])
+        assert rec.json_body()["formats"] == ["images"]
 
 
 class TestErrors:

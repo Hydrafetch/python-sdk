@@ -24,7 +24,9 @@ CALL_JOB_TIMEOUT = 330.0
 CALL_JOB_POLL = 2.0
 _RUNNING = object()
 
-Format = Literal["markdown", "html", "rawHtml", "links", "structured", "summary", "json", "brand"]
+Format = Literal[
+    "markdown", "html", "rawHtml", "links", "structured", "images", "summary", "json", "brand"
+]
 
 __all__ = ["AsyncHydrafetch", "Hydrafetch"]
 
@@ -184,10 +186,6 @@ class _Base:
 
     def _scrape_body(self, url: str, options: Mapping[str, Any]) -> dict[str, Any]:
         return {"url": url, **_drop_none(options)}
-
-    def _styleguide_params(self, target: str, options: Mapping[str, Any]) -> dict[str, Any]:
-        key = "url" if target.lower().startswith(("http://", "https://")) else "domain"
-        return {key: target, **_drop_none(options)}
 
     def _extract_body(
         self, urls: str | Iterable[str], options: Mapping[str, Any]
@@ -354,25 +352,13 @@ class Hydrafetch(_Base):
     def extract(self, urls: str | Iterable[str], **options: Any) -> Any:
         return self._request("POST", "/v1/web/extract", json=self._extract_body(urls, options))
 
-    def brand(self, domain: str) -> dict[str, Any]:
-        return self._request("GET", "/v1/web/brand", params={"domain": domain})
-
-    def logo(self, domain: str, **options: Any) -> dict[str, Any]:
-        return self._request("GET", "/v1/web/brand/logo", params={"domain": domain, **options})
-
-    def styleguide(self, domain_or_url: str, **options: Any) -> dict[str, Any]:
+    def brand(self, domain: str, **options: Any) -> dict[str, Any]:
         return self._request(
-            "GET", "/v1/web/styleguide", params=self._styleguide_params(domain_or_url, options)
+            "GET", "/v1/web/brand", params={"domain": domain, **_drop_none(options)}
         )
 
     def screenshot(self, url: str, **options: Any) -> dict[str, Any]:
         return self._request("POST", "/v1/web/screenshot", json=self._scrape_body(url, options))
-
-    def images(self, url: str, **options: Any) -> dict[str, Any]:
-        return self._request("POST", "/v1/web/images", json=self._scrape_body(url, options))
-
-    def links(self, url: str, **options: Any) -> dict[str, Any]:
-        return self._request("POST", "/v1/web/links", json=self._scrape_body(url, options))
 
     def start_crawl(self, url: str, **options: Any) -> str:
         payload = self._request("POST", "/v1/web/crawl", json=self._scrape_body(url, options))
@@ -659,29 +645,15 @@ class AsyncHydrafetch(_Base):
             "POST", "/v1/web/extract", json=self._extract_body(urls, options)
         )
 
-    async def brand(self, domain: str) -> dict[str, Any]:
-        return await self._request("GET", "/v1/web/brand", params={"domain": domain})
-
-    async def logo(self, domain: str, **options: Any) -> dict[str, Any]:
+    async def brand(self, domain: str, **options: Any) -> dict[str, Any]:
         return await self._request(
-            "GET", "/v1/web/brand/logo", params={"domain": domain, **options}
-        )
-
-    async def styleguide(self, domain_or_url: str, **options: Any) -> dict[str, Any]:
-        return await self._request(
-            "GET", "/v1/web/styleguide", params=self._styleguide_params(domain_or_url, options)
+            "GET", "/v1/web/brand", params={"domain": domain, **_drop_none(options)}
         )
 
     async def screenshot(self, url: str, **options: Any) -> dict[str, Any]:
         return await self._request(
             "POST", "/v1/web/screenshot", json=self._scrape_body(url, options)
         )
-
-    async def images(self, url: str, **options: Any) -> dict[str, Any]:
-        return await self._request("POST", "/v1/web/images", json=self._scrape_body(url, options))
-
-    async def links(self, url: str, **options: Any) -> dict[str, Any]:
-        return await self._request("POST", "/v1/web/links", json=self._scrape_body(url, options))
 
     async def start_crawl(self, url: str, **options: Any) -> str:
         payload = await self._request("POST", "/v1/web/crawl", json=self._scrape_body(url, options))

@@ -56,11 +56,10 @@ Option names are camelCase because they are passed to the API unchanged. Client 
 | `rawHtml` | `rawHtml` | the untouched response body |
 | `links` | `links` | every link on the page |
 | `structured` | `structured` | the page's own JSON-LD and microdata |
+| `images` | `images` | every image, with `src`, `alt`, `width` and `height` |
 | `summary` | `summary` | a short summary |
 | `json` | `json` | schema-shaped JSON, see `jsonOptions` |
 | `brand` | `brand` | the site's brand record |
-
-`hf.markdown(url)` returns the Markdown string directly.
 
 ## Structured extraction
 
@@ -293,10 +292,10 @@ A page read costs 1 credit, a site costs 1 per check plus 1 per new page read, a
 ## Brand data
 
 ```python
-hf.brand("stripe.com")                              # logos, colours, fonts, socials
-hf.logo("stripe.com", theme="dark", type="icon")    # one asset
-hf.styleguide("stripe.com")                         # computed design system
-hf.styleguide("https://stripe.com/pricing", maxAge=0)  # one page, read fresh
+hf.brand("stripe.com")                                         # logos, colours, fonts, socials
+hf.brand("stripe.com", include=["styleguide"])                 # plus the computed design system
+hf.brand("stripe.com", include=["styleguide"], maxAge=0)       # design system read fresh
+page = hf.scrape("https://stripe.com/pricing", formats=["images"])  # every image on a page
 ```
 
 For logos in a browser use [`@hydrafetch/client-sdk`](https://github.com/Hydrafetch/client-sdk) with a publishable key. Those bill against logo pulls rather than credits.
@@ -394,7 +393,6 @@ hf = Hydrafetch(
 | Method | Returns | Credits |
 | --- | --- | --- |
 | `scrape(url, **options)` | page dict | 1 |
-| `markdown(url, **options)` | `str` | 1 |
 | `map(url, **options)` | links dict | 1 |
 | `search(query, **options)` | results dict | 1 + 1 per scraped result |
 | `news(query, **options)` | articles, newest first | 1 + 1 per article read; free when empty |
@@ -407,11 +405,8 @@ hf = Hydrafetch(
 | `get_investor(id)` | `{"investor"}`, or `None` when not found | 1 per investor found |
 | `investor_portfolio(id, cursor=, limit=)` | `{"companies", "nextCursor", "total"}`, or `None` when not found | 1 per 10 companies |
 | `extract(urls, **options)` | dict with `"results"` | 5 per URL |
-| `brand(domain)` | brand dict | 5 |
-| `logo(domain, **options)` | logo dict | 1 |
-| `styleguide(domain_or_url, **options)` | design system dict | 10 |
+| `brand(domain, include=, maxAge=)` | brand dict, with `styleguide` when asked | 5, or 15 with the styleguide |
 | `screenshot(url, **options)` | screenshot dict | 5 |
-| `images(url)`, `links(url)` | page assets | 1 |
 | `crawl(url, **options)` | job dict, polled to completion | 1 per page |
 | `batch(urls, **options)` | job dict, polled to completion | 1 per page |
 | `start_crawl`, `start_batch` | job id `str` | 1 per page |
